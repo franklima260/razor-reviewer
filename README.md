@@ -26,6 +26,7 @@ the verification discipline and the standards it enforces.
 | `tools/githooks/commit-msg` | One task, one commit: a commit that changes the ledger must name the task (`T2.3`). |
 | `tools/install-checks` | Puts all of it into a project (`core.hooksPath=.githooks`). One command, every agent. |
 | `tools/ensure-hooks` | Arms those hooks at session start, because `core.hooksPath` does not survive a clone. Register it once per agent on `SessionStart`; it is silent. |
+| [`tools/design`](tools/design/README.md) | For physical parts: labeled pictures, geometry checks, a cutting simulator, a stress solver, and an animated page of how a part is made. The same idea applied to hardware: a shape is a claim until a real cutter has been swept through it. Python, separate setup, not needed for anything above. |
 
 ## The workflow in one paragraph
 
