@@ -72,13 +72,13 @@ j = drilled((1, 20, 20)); verdict(j); ask = j.stat['asks']; true('a difference a
 
 
 def answered(j, ok):
-    for a in ask: j.ruling(a['code'], ok, 'intrinsic', 'Selftest', 'example')
+    for a in ask: j.ruling(a['code'], ok, 'intrinsic', 'selftest.py', 'Selftest', 'example')
     verdict(j); return j.stat['verdict']
 
 
 true('passes once the person accepts', answered(drilled((1, 20, 20)), True) == 'PASS'); true('fails once the person rejects', answered(drilled((1, 20, 20)), False) == 'FAIL')
 true('an old answer does not cover a new difference', answered(drilled(), True) == 'REVIEW'); true('accepting a difference does not excuse a short drill', answered(job(flute=9), True) == 'FAIL')
-refuses('a ruling without a name', lambda: job().ruling('left-000000', True, 'arbitrary', '', 'x')); refuses('a ruling that skips where the value comes from', lambda: job().ruling('left-000000', True, '', 'Ana', 'x'))
+refuses('a ruling without a name', lambda: job().ruling('left-000000', True, 'arbitrary', 'spec', '', 'x')); refuses('a ruling that skips where the value comes from', lambda: job().ruling('left-000000', True, '', 'spec', 'Ana', 'x')); refuses('a ruling that does not show how it knows', lambda: job().ruling('left-000000', True, 'arbitrary', '', 'Ana', 'x'))
 step = cyl(20, 0, 20, n=192) + cyl(10, 20, 40, n=192); j = Job('Step', step, cyl(20.5, -30, 41, n=192)); j.quiet = True; j.hold('Collet', 'collet', face=-6, r=10.25)
 j.turn('Turn', turning(.4), (-.1, 41.5), keep=rect(-60, 0, -.1, 10)); j.part_off('Part off', -2, 2); true('allows what an R0.4 insert leaves in a sharp corner', verdict(j))
 # assembly moves

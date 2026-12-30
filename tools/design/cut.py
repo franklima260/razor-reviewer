@@ -16,11 +16,13 @@ Frame: mm, spindle along X, free end toward +X, Z up. A part in a vise uses the 
 FAIL: a cutter, neck or holder touches the part or the hold, a hold doesn't touch the part, a tool is too short, or an operation removes nothing.
 REVIEW: the result differs from the CAD by more than we let through unseen: under 99% of the surface within 0.025, anything over 0.05 too deep,
 or a CAD surface over 0.2 from the result (a forgotten hole, or a large corner radius). No number fails a part by itself: a person decides.
-Each question has a code. First ask the person where the CAD value there comes from:
-    intrinsic   the design needs it (a fit, a load, a mating part): change the plan, or have them accept the difference
-    arbitrary   nobody needs that exact value: offer to change the CAD to what the cutter leaves, which ends the question
-Then write down the answer before check():
-    j.ruling('left-3fa91c', ok=True, value='intrinsic', who='Ana', why='the mating part has a chamfer there')      # ok=False makes it FAIL
+Each question has a code. Before asking, the agent finds out for itself where the CAD value there comes from. Look at the parts it touches,
+the loads, the CAD script and its comments, the spec, the git history:
+    intrinsic   the design needs it (a fit, a load, a mating part). Fix the plan and run again, no need to ask. Ask only if no plan can reach it
+    arbitrary   something shows that nothing depends on it. Ask to change the CAD to what the cutter leaves, and show what you found
+    unknown     finding no reason is not proof that it is arbitrary. Say where you looked and ask which it is
+Only a person accepts a difference. Write down their answer before check(), with source = what showed where the value comes from:
+    j.ruling('left-3fa91c', ok=True, value='intrinsic', source='bracket.py: the pin sits here', who='Ana', why='the pin has a chamfer')      # ok=False makes it FAIL
 An agent never answers for the person. The code changes when the difference changes, so an old answer doesn't cover a new one.
 Tool sizes and holds are inputs: look them up, don't guess. NOT simulated: force, chatter, bending, burrs, wall movement, tool breakage, coating."""
 import hashlib, json, math, os, time
@@ -340,11 +342,11 @@ class Job:
         """a solid seen in one hold, put back in the first hold's frame"""
         return m.transform(np.column_stack([s.holds[0]['R'] @ s.holds[hold]['R'].T, np.zeros(3)]).tolist())
 
-    def ruling(s, code, ok, value, who, why):
+    def ruling(s, code, ok, value, source, who, why):
         """a person's answer to a question check() asked. Only write down what they said"""
-        if value not in ('intrinsic', 'arbitrary'): raise ValueError('ask first: is the CAD value there intrinsic to the design, or arbitrary?')
-        if not str(who).strip() or not str(why).strip(): raise ValueError('a ruling needs who decided and why')
-        s.rulings[code] = dict(ok=bool(ok), value=value, who=who, why=why); return s
+        if value not in ('intrinsic', 'arbitrary'): raise ValueError('find out first, then ask if you can\'t: is the CAD value there intrinsic to the design, or arbitrary?')
+        if not all(str(q).strip() for q in (source, who, why)): raise ValueError('a ruling needs who decided, why, and the source that shows where the CAD value comes from')
+        s.rulings[code] = dict(ok=bool(ok), value=value, source=source, who=who, why=why); return s
 
     def _ask(s, kind, text, size, P):
         """a question for a person. P = every point it is about; the code covers the size and all the places, so a new place asks again"""
@@ -377,9 +379,9 @@ class Job:
         print(f"== {s.name}: {s.stat['verdict']}. {within:.2%} within 0.025, most left on {left:.3f}, most too deep {deep:.3f}, {1 - k.mean():.0%} of the surface left out, {len(s.holds)} holds, {time.time() - t:.0f} s")
         for f in F: print('   FAIL', f)
         for a in wait: print(f"   REVIEW {a['code']}: {a['text']}")
-        if wait: print('   ASK A PERSON: is the CAD value there intrinsic to the design, or arbitrary and free to change? Then: change the CAD, change the plan, or accept it. See ruling()')
+        if wait: print('   NEXT: find out whether the CAD value there is intrinsic to the design or arbitrary (mating parts, loads, CAD script, spec, git history).\n         Intrinsic: fix the plan. Arbitrary: ask a person to approve changing the CAD, with what you found. Can\'t tell: say where you looked and ask. Only a person accepts a difference, see the top of cut.py')
         for a in A:
-            if a['ok']: print(f"   ACCEPTED {a['code']} by {a['who']} ({a['value']} value, {a['why']}): {a['text']}")
+            if a['ok']: print(f"   ACCEPTED {a['code']} by {a['who']} ({a['value']} value, from {a['source']}; {a['why']}): {a['text']}")
         for c in s.rulings.keys() - {a['code'] for a in A}: print(f'   ruling {c} matches nothing now: the result changed, or it is no longer needed')
         bad = {}
         for p, e in zip(Q, E):
