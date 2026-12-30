@@ -13,7 +13,8 @@ Frame: mm, spindle along X, free end toward +X, Z up. A part in a vise uses the 
     ok = j.check()                                                       # prints every gate, False if one fails
     j.save('out/bushing.json')                                              # for the page in walk/
 
-Reads as passed only when: 99% of the surface is within 0.025 of the CAD, nothing is over 0.05 too deep, no cutter, neck or holder
+Reads as passed only when: 99% of the surface is within 0.025 of the CAD, nothing is over 0.05 too deep, no CAD surface is more than
+0.2 from the result (a forgotten hole or slot; an R0.4 insert leaves 0.17 in a sharp corner), no cutter, neck or holder
 touches the part or the hold, every hold touches the part, every tool is long enough, and every operation removes something. Tool sizes and holds are inputs:
 look them up, don't guess. NOT simulated: force, chatter, bending, burrs, wall movement, tool breakage, coating."""
 import json, math, os, time
@@ -337,9 +338,12 @@ class Job:
         """prints the verdict and every operation. ignore(x,y,z) -> True for points to leave out, in the finished part's own frame"""
         t = time.time(); P, D = deviation(s.st, s.fin, n); Q = P @ s.R; k = ~s._skip(Q)
         if ignore is not None: k &= ~np.asarray(ignore(*Q.T), bool)
-        E = D[k]; Q = Q[k]; F = []; within = (abs(E) <= .025).mean(); left, deep = max(E.max(), 0) + 0., max(-E.min(), 0) + 0.
+        B, G = deviation(s.fin, s.st, n); B = B @ s.R; g = ~s._skip(B)                    # and back from the CAD: a feature never cut leaves few points on the result
+        if ignore is not None: g &= ~np.asarray(ignore(*B.T), bool)
+        B, G = B[g], abs(G[g]); E = D[k]; Q = Q[k]; F = []; within = (abs(E) <= .025).mean(); left, deep = max(E.max(), 0) + 0., max(-E.min(), 0) + 0.
         if within < .99: F.append(f'only {within:.1%} of the surface is within 0.025')
         if deep > .05: F.append(f'cut {deep:.2f} too deep')
+        if len(G) and G.max() > .2: F.append(f'CAD surface not reached: {G.max():.2f} away at {np.round(B[G.argmax()], 1).tolist()}')
         F += [f"{h['loose']}: {h['title']}" for h in s.holds if h['loose']]
         for o in s.ops:
             w = o['name']

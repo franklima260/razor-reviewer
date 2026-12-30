@@ -56,6 +56,18 @@ def verdict(j):
 true('a sound plan passes', verdict(job())); true('catches a drill that is too big', not verdict(job(d=4.4))); true('catches a drill that is too short', not verdict(job(flute=9)))
 true('catches a collet that does not grip', not verdict(job(grip=8))); true('catches a tool in the collet', not verdict(job(face=0)))
 j = Job('Block', box(0, 20, -5, 5, 0, 10), box(0, 20, -5, 5, 0, 11)); j.quiet = True; j.hold('Vise', 'vise', solids=[box(30, 50, 5, 20, -5, 5), box(30, 50, -20, -5, -5, 5)]); j.mill('Face', [(-8, 0, 10), (28, 0, 10)], 16, stick=30, holder_d=30); true('catches vise jaws that miss the part', not verdict(j))
+
+
+def drilled(*holes):
+    slab = box(0, 100, -50, 50, 0, 10); j = Job('Slab', slab - cyl(10, -1, 11, 'z', (50, 0)) - cyl(1, -1, 11, 'z', (20, 20)), slab); j.quiet = True
+    j.hold('Vise', 'vise', solids=[box(0, 100, 50, 60, -5, 5), box(0, 100, -60, -50, -5, 5)])
+    for d, x, y in holes: j.drill_from(f'Drill {d}', d, (x, y, 10), (0, 0, 1), 12, point=180)
+    return j
+
+
+true('passes a slab with both holes drilled', verdict(drilled((10, 50, 0), (1, 20, 20)))); true('catches a big hole never drilled', not verdict(drilled((1, 20, 20)))); true('catches a 1 mm hole never drilled', not verdict(drilled((10, 50, 0))))
+step = cyl(20, 0, 20, n=192) + cyl(10, 20, 40, n=192); j = Job('Step', step, cyl(20.5, -30, 41, n=192)); j.quiet = True; j.hold('Collet', 'collet', face=-6, r=10.25)
+j.turn('Turn', turning(.4), (-.1, 41.5), keep=rect(-60, 0, -.1, 10)); j.part_off('Part off', -2, 2); true('allows what an R0.4 insert leaves in a sharp corner', verdict(j))
 # assembly moves
 g = Page('t').assembly({'plate': plate(3.8)['plate'], 'pin': pin.translate([7, 0, 0])}); g.step('Push', {'pin': [(0, dict(move=(-8, 0, 0))), (1, {})]}); true('catches an assembly move that collides', len(g.collisions()) == 1)
 print('all good' if not bad else f'{bad} missed'); sys.exit(bool(bad))
