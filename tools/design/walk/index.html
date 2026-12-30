@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{{TITLE}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1c1d);--view:light-dark(#dee1e5,#54575a);--ink:light-dark(#17181a,#f1f0ec);--soft:light-dark(#5b5d60,#b3b4b3);--line:light-dark(#d0d2d5,#3d3f41);--hot:light-dark(#c23a12,#ff8a5e);--onink:light-dark(#fff,#17181a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 372px;overflow:hidden}
+header{grid-column:1/3;display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:21px;font-weight:600;line-height:1.1}.soft{color:var(--soft)}
+#view{position:relative;background:var(--view);overflow:hidden;grid-row:2}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#cap{position:absolute;left:12px;top:12px;max-width:min(560px,calc(100% - 24px));background:var(--bg);border-radius:6px;padding:6px 12px 8px;pointer-events:none}
+#cap b{display:block;font-size:22px;font-weight:600;line-height:1.15}
+#pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:76px 12px 12px}
+#load{position:absolute;inset:0;display:grid;place-content:center;font-size:18px;text-align:center;pointer-events:none}
+.tag{position:absolute;left:0;top:0;background:var(--bg);font-size:14px;line-height:1.2;padding:4px 8px;border-radius:4px;pointer-events:none;max-width:210px}
+#scale{position:absolute;left:12px;bottom:12px;background:var(--bg);border-radius:6px;padding:8px 12px;font-size:14px;max-width:min(340px,calc(100% - 24px))}
+#scale i{display:block;height:12px;border-radius:2px;background:linear-gradient(90deg,#1f55d6,#7ea2ea 38%,#b9bab8 47%,#b9bab8 53%,#f0a583 62%,#cf3410);margin:4px 0}
+#scale p{margin:0;display:flex;justify-content:space-between}
+button,select{font:500 16px/1.1 inherit;font-family:inherit;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}.seg button:only-child{border-radius:6px}
+#bar{grid-column:1;grid-row:3;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}
+#bar input{flex:1 1 150px;height:44px;accent-color:var(--hot);margin:0}#play{min-width:84px}
+aside{grid-column:2;grid-row:2/4;border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:12px 0 24px}
+aside h2{font-size:19px;font-weight:600;margin:0 16px 4px}aside h3{font-size:15px;font-weight:600;margin:16px 16px 2px;line-height:1.25}
+aside p{margin:0 16px 8px;font-size:15px}
+#pick{width:calc(100% - 32px);margin:0 16px 10px}
+ol{list-style:none;margin:4px 0 0;padding:0}.plain{padding:3px 16px;font-size:15px}
+li>button{width:100%;border:0;border-radius:0;background:none;text-align:left;min-height:40px;padding:6px 16px;font-weight:400;font-size:15px;display:flex;gap:10px;align-items:baseline;line-height:1.25}
+li>button span{flex:none;width:20px;text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+li>button[aria-current=step],.det{background:color-mix(in srgb,var(--hot) 15%,transparent)}li>button[aria-current=step]{font-weight:600}
+.det{padding:2px 16px 10px 46px;font-size:15px}.det p{margin:0 0 6px}.det dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.det dt{color:var(--soft)}.det dd{margin:0}
+a{color:inherit}
+@media(max-width:820px){body{grid-template:auto minmax(0,46%) auto minmax(0,1fr)/minmax(0,1fr)}header{grid-column:1;padding:6px 10px;gap:6px}h1{font-size:18px;width:100%}#ver{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px;font-size:15px}#bar{padding:6px 10px;gap:6px}#bar input{order:9;flex-basis:100%;height:34px}#bar button{padding:0 9px;font-size:15px}#play{min-width:64px}aside{grid-column:1;grid-row:4;border-left:0;border-top:1px solid var(--line)}#cap b{font-size:18px}#cap span{font-size:14px}.tag{font-size:12px;max-width:150px}#scale{font-size:12px}}
+</style></head><body>
+<header><h1>{{TITLE}}</h1><div class="seg" id="tabs" role="group" aria-label="Section"></div><span id="ver" class="soft"></span></header>
+<main id="view"><canvas id="c" tabindex="0" aria-label="3D animation. Drag to turn, scroll or pinch to zoom."></canvas>
+<img id="pic" hidden alt=""><div id="cap"><b id="t1"></b><span id="t2"></span></div>
+<div class="tag" id="tagT" hidden></div><div class="tag" id="tagH" hidden></div>
+<div id="scale" hidden>Machined shape against the CAD<i></i><p><span>0.2 too deep</span><span>±0.03</span><span>0.2 left on</span></p><p id="stat"></p></div>
+<div id="load">Loading</div></main>
+<div id="bar"><button id="prev" aria-label="Previous step">Back</button><button id="play">Play</button><button id="next" aria-label="Next step">Next</button><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in this step">
+<div class="seg" id="speed" role="group" aria-label="Speed"><button data-v=".5">½×</button><button data-v="1">1×</button><button data-v="2">2×</button></div>
+<button id="cut" aria-pressed="true">Cut-away</button><button id="hold" aria-pressed="true">Holding</button><button id="fit">Reset</button></div>
+<aside id="side"></aside>
+{{LIBS}}
+{{DATA}}
+{{APP}}
+</body></html>
