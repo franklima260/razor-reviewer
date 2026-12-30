@@ -10,14 +10,20 @@ Frame: mm, spindle along X, free end toward +X, Z up. A part in a vise uses the 
     j.drill('Drill 5', 5, 3)                                             # full diameter ends at x = 3, the point goes on
     j.hold('Other end, soft collet', 'soft', face=2, r=6, flip=True)     # turned end for end: x becomes -x
     j.mill('Flat', [(5,-9,4),(5,9,4)], d=6, stick=16, holder_d=20)       # tool tip positions, straight moves between them
-    ok = j.check()                                                       # prints every gate, False if one fails
+    ok = j.check()                                                       # prints every gate. True only for PASS
     j.save('out/bushing.json')                                              # for the page in walk/
 
-Reads as passed only when: 99% of the surface is within 0.025 of the CAD, nothing is over 0.05 too deep, no CAD surface is more than
-0.2 from the result (a forgotten hole or slot; an R0.4 insert leaves 0.17 in a sharp corner), no cutter, neck or holder
-touches the part or the hold, every hold touches the part, every tool is long enough, and every operation removes something. Tool sizes and holds are inputs:
-look them up, don't guess. NOT simulated: force, chatter, bending, burrs, wall movement, tool breakage, coating."""
-import json, math, os, time
+FAIL: a cutter, neck or holder touches the part or the hold, a hold doesn't touch the part, a tool is too short, or an operation removes nothing.
+REVIEW: the result differs from the CAD by more than we let through unseen: under 99% of the surface within 0.025, anything over 0.05 too deep,
+or a CAD surface over 0.2 from the result (a forgotten hole, or a large corner radius). No number fails a part by itself: a person decides.
+Each question has a code. First ask the person where the CAD value there comes from:
+    intrinsic   the design needs it (a fit, a load, a mating part): change the plan, or have them accept the difference
+    arbitrary   nobody needs that exact value: offer to change the CAD to what the cutter leaves, which ends the question
+Then write down the answer before check():
+    j.ruling('left-3fa91c', ok=True, value='intrinsic', who='Ana', why='the mating part has a chamfer there')      # ok=False makes it FAIL
+An agent never answers for the person. The code changes when the difference changes, so an old answer doesn't cover a new one.
+Tool sizes and holds are inputs: look them up, don't guess. NOT simulated: force, chatter, bending, burrs, wall movement, tool breakage, coating."""
+import hashlib, json, math, os, time
 import numpy as np
 import manifold3d as mf
 from shapely import affinity
@@ -159,7 +165,7 @@ def helix(profile, x0, x1, lead, phi0=0., n=72, right=True):
 class Job:
     def __init__(s, name, finished, stock, key=None):
         s.name, s.key = name, key or name.lower().replace(' ', '-')
-        s.fin, s.st = load(finished), load(stock); s.ops, s.holds, s.plain = [], [], []; s.R = np.eye(3); s.quiet = False
+        s.fin, s.st = load(finished), load(stock); s.ops, s.holds, s.plain, s.rulings = [], [], [], {}; s.R = np.eye(3); s.quiet = False
 
     def _spin(s, r):
         s.st, s.fin = s.st.rotate(r), s.fin.rotate(r); a = np.radians(r)
@@ -334,6 +340,19 @@ class Job:
         """a solid seen in one hold, put back in the first hold's frame"""
         return m.transform(np.column_stack([s.holds[0]['R'] @ s.holds[hold]['R'].T, np.zeros(3)]).tolist())
 
+    def ruling(s, code, ok, value, who, why):
+        """a person's answer to a question check() asked. Only write down what they said"""
+        if value not in ('intrinsic', 'arbitrary'): raise ValueError('ask first: is the CAD value there intrinsic to the design, or arbitrary?')
+        if not str(who).strip() or not str(why).strip(): raise ValueError('a ruling needs who decided and why')
+        s.rulings[code] = dict(ok=bool(ok), value=value, who=who, why=why); return s
+
+    def _ask(s, kind, text, size, P):
+        """a question for a person. P = every point it is about; the code covers the size and all the places, so a new place asks again"""
+        P = np.round(np.asarray(P)).astype(int); spots = []; rest = np.unique(P, axis=0)
+        code = f"{kind}-{hashlib.sha256(json.dumps([s.key, kind, round(float(size), 2), rest.tolist()]).encode()).hexdigest()[:6]}"
+        while len(rest): spots.append(rest[0].tolist()); rest = rest[np.linalg.norm(rest - rest[0], axis=1) > 10]
+        text += f" near {', '.join(map(str, spots[:6]))}" + (f' and {len(spots) - 6} more places' if len(spots) > 6 else ''); return dict(code=code, text=text, **s.rulings.get(code, dict(ok=None)))
+
     def check(s, ignore=None, n=9000):
         """prints the verdict and every operation. ignore(x,y,z) -> True for points to leave out, in the finished part's own frame"""
         t = time.time(); P, D = deviation(s.st, s.fin, n); Q = P @ s.R; k = ~s._skip(Q)
@@ -341,9 +360,11 @@ class Job:
         B, G = deviation(s.fin, s.st, n); B = B @ s.R; g = ~s._skip(B)                    # and back from the CAD: a feature never cut leaves few points on the result
         if ignore is not None: g &= ~np.asarray(ignore(*B.T), bool)
         B, G = B[g], abs(G[g]); E = D[k]; Q = Q[k]; F = []; within = (abs(E) <= .025).mean(); left, deep = max(E.max(), 0) + 0., max(-E.min(), 0) + 0.
-        if within < .99: F.append(f'only {within:.1%} of the surface is within 0.025')
-        if deep > .05: F.append(f'cut {deep:.2f} too deep')
-        if len(G) and G.max() > .2: F.append(f'CAD surface not reached: {G.max():.2f} away at {np.round(B[G.argmax()], 1).tolist()}')
+        A = []                                                             # questions for a person
+        if within < .99: A.append(s._ask('surface', f'only {within:.1%} of the surface is within 0.025, off', within * 100, Q[abs(E) > .025]))
+        if deep > .05: A.append(s._ask('deep', f'cut up to {deep:.2f} too deep', deep, Q[E < -.05]))
+        if len(G) and G.max() > .2: A.append(s._ask('left', f'CAD surface up to {G.max():.2f} away from the result', G.max(), B[G > .2]))
+        F += [f"{a['who']} said no to {a['code']} ({a['value']} value, {a['why']}): {a['text']}" for a in A if a['ok'] is False]; wait = [a for a in A if a['ok'] is None]
         F += [f"{h['loose']}: {h['title']}" for h in s.holds if h['loose']]
         for o in s.ops:
             w = o['name']
@@ -352,9 +373,14 @@ class Job:
             if o.get('hit', 0) > .001: F.append(f"holder, neck or insert side touches something ({o['hit']:.3f}): {w}")
             if o.get('tight'): F.append(f"bar needs a {o['tight'][1]} bore and has {o['tight'][0]}: {w}")
             if o.get('reach') and o['used'] > o['reach'] + 1e-6: F.append(f"needs {o['used']:.1f} mm of reach and has {o['reach']:g}: {w}")
-        s.stat = dict(within=float(within), left=float(left), deep=float(deep), skipped=float(1 - k.mean()), fails=F)
-        print(f"== {s.name}: {'FAIL' if F else 'PASS'}. {within:.2%} within 0.025, most left on {left:.3f}, most too deep {deep:.3f}, {1 - k.mean():.0%} of the surface left out, {len(s.holds)} holds, {time.time() - t:.0f} s")
+        s.stat = dict(within=float(within), left=float(left), deep=float(deep), skipped=float(1 - k.mean()), fails=F, asks=A, verdict='FAIL' if F else 'REVIEW' if wait else 'PASS')
+        print(f"== {s.name}: {s.stat['verdict']}. {within:.2%} within 0.025, most left on {left:.3f}, most too deep {deep:.3f}, {1 - k.mean():.0%} of the surface left out, {len(s.holds)} holds, {time.time() - t:.0f} s")
         for f in F: print('   FAIL', f)
+        for a in wait: print(f"   REVIEW {a['code']}: {a['text']}")
+        if wait: print('   ASK A PERSON: is the CAD value there intrinsic to the design, or arbitrary and free to change? Then: change the CAD, change the plan, or accept it. See ruling()')
+        for a in A:
+            if a['ok']: print(f"   ACCEPTED {a['code']} by {a['who']} ({a['value']} value, {a['why']}): {a['text']}")
+        for c in s.rulings.keys() - {a['code'] for a in A}: print(f'   ruling {c} matches nothing now: the result changed, or it is no longer needed')
         bad = {}
         for p, e in zip(Q, E):
             if abs(e) > .03: bad.setdefault(tuple(np.round(p).astype(int).tolist()), []).append(float(e))
@@ -364,7 +390,7 @@ class Job:
             if o.get('used'): q.append(f"depth {o['used']:.1f} = {o['used'] / o['d']:.1f} x d" + ('' if o.get('reach') else ', reach not given'))
             if o.get('unchecked'): q.append(o['unchecked'])
             print(f"   {i + 1:2d} [{o['hold'] + 1}] {o['name'][:46]:46s} {'; '.join(z for z in q if z)}")
-        return not F
+        return s.stat['verdict'] == 'PASS'
 
     # ---- for the page
     def _look(s, h):
@@ -413,7 +439,7 @@ class Job:
 
 
 def run(jobs):
-    """run several plans at once. jobs = {name: function returning a Job}. Exit code 1 when any fails. At most 4 at a time: they are hungry"""
+    """run several plans at once. jobs = {name: function returning a Job}. Exit code 1 unless all pass: a part waiting for a person hasn't passed. At most 4 at a time: they are hungry"""
     import multiprocessing as mp, sys
     with mp.get_context('fork').Pool(min(4, len(jobs), os.cpu_count() or 1)) as P: r = P.map(_run1, list(jobs.items()), 1)
     for text, _ in r: print(text)

@@ -43,6 +43,8 @@ class Page:
     def part(s, file, look='alu', note=''):
         j = json.load(open(file)); s.d['parts'].append(dict(key=j['key'], name=j['name'], look=s._look(look), note=note)); s.blobs[j['key']] = j
         if j['stat']['fails']: print(f"WARNING {j['name']} did not pass its check: {j['stat']['fails']}")
+        for a in j['stat'].get('asks', []):
+            if a['ok'] is None: print(f"WARNING {j['name']} waits for a person to decide {a['code']}: {a['text']}")
         return s
 
     def shown(s, name, steps, note=''):

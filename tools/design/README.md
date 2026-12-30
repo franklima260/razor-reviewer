@@ -23,6 +23,7 @@ Each file opens with how to use it. `examples/clamp.py` is the longest example.
 
 ## What they don't tell you
 
+- `cut.py` ends in PASS, FAIL or REVIEW. REVIEW means the result differs from the CAD and a person decides. The agent asks whether the CAD value there is intrinsic to the design or arbitrary. If it is arbitrary, the easy fix is to change the CAD. The answer goes in with `ruling()`, and an agent never answers for the person.
 - `cut.py` doesn't model force, chatter, bending, burrs, tool breakage or coating. A pass means the shape is reachable, not that the cut is easy.
 - Tool sizes are typical ones. Look up the real tool before trusting a clearance.
 - Threads and knurls are cut, but left out of the comparison when the CAD draws them plain. The report says how much of the surface that is.

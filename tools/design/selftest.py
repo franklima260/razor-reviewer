@@ -50,7 +50,8 @@ def job(**k):
 
 def verdict(j):
     import contextlib, io
-    with contextlib.redirect_stdout(io.StringIO()): return j.check()
+    with contextlib.redirect_stdout(io.StringIO()): ok = j.check()
+    assert ok == (j.stat['verdict'] == 'PASS'); return ok
 
 
 true('a sound plan passes', verdict(job())); true('catches a drill that is too big', not verdict(job(d=4.4))); true('catches a drill that is too short', not verdict(job(flute=9)))
@@ -66,6 +67,18 @@ def drilled(*holes):
 
 
 true('passes a slab with both holes drilled', verdict(drilled((10, 50, 0), (1, 20, 20)))); true('catches a big hole never drilled', not verdict(drilled((1, 20, 20)))); true('catches a 1 mm hole never drilled', not verdict(drilled((10, 50, 0))))
+# a difference from the CAD is a question for a person, never a FAIL by itself
+j = drilled((1, 20, 20)); verdict(j); ask = j.stat['asks']; true('a difference asks a person, it does not fail', j.stat['verdict'] == 'REVIEW' and not j.stat['fails'])
+
+
+def answered(j, ok):
+    for a in ask: j.ruling(a['code'], ok, 'intrinsic', 'Selftest', 'example')
+    verdict(j); return j.stat['verdict']
+
+
+true('passes once the person accepts', answered(drilled((1, 20, 20)), True) == 'PASS'); true('fails once the person rejects', answered(drilled((1, 20, 20)), False) == 'FAIL')
+true('an old answer does not cover a new difference', answered(drilled(), True) == 'REVIEW'); true('accepting a difference does not excuse a short drill', answered(job(flute=9), True) == 'FAIL')
+refuses('a ruling without a name', lambda: job().ruling('left-000000', True, 'arbitrary', '', 'x')); refuses('a ruling that skips where the value comes from', lambda: job().ruling('left-000000', True, '', 'Ana', 'x'))
 step = cyl(20, 0, 20, n=192) + cyl(10, 20, 40, n=192); j = Job('Step', step, cyl(20.5, -30, 41, n=192)); j.quiet = True; j.hold('Collet', 'collet', face=-6, r=10.25)
 j.turn('Turn', turning(.4), (-.1, 41.5), keep=rect(-60, 0, -.1, 10)); j.part_off('Part off', -2, 2); true('allows what an R0.4 insert leaves in a sharp corner', verdict(j))
 # assembly moves
